@@ -1,0 +1,1 @@
+export default {content:["./index.html","./src/**/*.{ts,tsx}"],theme:{extend:{fontFamily:{sans:["Arimo","Arial","sans-serif"]},colors:{chilli:"#D7192D",maroon:"#5C0A14",haldi:"#FFC43D",blush:"#FFF3F3",leaf:"#16803C"}}}};

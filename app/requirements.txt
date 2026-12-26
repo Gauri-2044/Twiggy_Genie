@@ -1,0 +1,7 @@
+fastapi[standard]
+sqlalchemy>=2.0,<3.0
+asyncpg
+alembic
+pydantic-settings
+python-dotenv
+pwdlib[argon2]
