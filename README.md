@@ -1,3 +1,11 @@
+<table align="center" width="100%" bgcolor="#09090B">
+  <tr>
+    <td align="center" bgcolor="#09090B">
+      <img src="twiggy-genie-logo.png" alt="Twiggy Genie — AI-powered food ordering" width="900" />
+    </td>
+  </tr>
+</table>
+
 # Twiggy Genie
 
 **A food-commerce platform with an authenticated Commerce API, a remote MCP server, and a Gemini-powered ordering agent.**

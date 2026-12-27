@@ -30,7 +30,11 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
   return (
     <main className="min-h-screen grid place-items-center p-5 bg-[radial-gradient(circle_at_top,#3b0710,#000_60%)]">
       <form onSubmit={submit} className="card w-full max-w-md space-y-4">
-        <b>Twiggy <span className="text-red-500">Genie</span></b>
+        <img
+          src="/brand/twiggy-genie-logo.svg"
+          alt="Twiggy Genie"
+          className="mx-auto h-auto w-56 max-w-full"
+        />
         <h1 className="text-4xl font-bold leading-tight">Socho mat.<br />Genie se kaho.</h1>
         <p className="text-zinc-400">{signup ? "Create your account" : "Log in to start your order"}</p>
         {signup && <input className="field" name="name" placeholder="Your name" aria-label="Name" required />}
