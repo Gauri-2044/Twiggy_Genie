@@ -209,7 +209,10 @@ async def chat_events(
             yield sse("tool_call_completed", {"name": "view_cart", "result": cart})
             # Re-fetch after the user message was committed so history is bounded and current.
             conversation = await agent_repository.get_conversation(db, user.id, current_id)
-            model_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+            system_prompt = SYSTEM_PROMPT
+            if settings.AGENT_SYSTEM_PROMPT and settings.AGENT_SYSTEM_PROMPT.strip():
+                system_prompt = f"{settings.AGENT_SYSTEM_PROMPT.strip()}\n\n{SYSTEM_PROMPT}"
+            model_messages = [{"role": "system", "content": system_prompt}]
             model_messages.extend(build_context(profile, conversation.messages, constraints, cart))
             llm = OpenAICompatibleLLM()
             schemas = {name: tool["input_schema"] for name, tool in tool_map.items()}

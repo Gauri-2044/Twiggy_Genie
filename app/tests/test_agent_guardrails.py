@@ -7,6 +7,7 @@ from agent.guardrails.input_guard import update_constraints, validate_message
 from agent.guardrails.output_guard import guard_order_claims, sanitize_tool_data, sanitize_text
 from agent.guardrails.tool_guard import provider_tools, validate_arguments
 from agent.state import is_explicit_no, is_explicit_yes, pending_confirmation
+from config import Settings
 from models.agent_conversation import AgentConversation
 from services.errors import InvalidResourceData
 
@@ -103,3 +104,21 @@ def test_pending_confirmation_is_expiry_checked() -> None:
     assert pending_confirmation(conversation)["confirmation_id"] == "opaque"
     conversation.state["pending_confirmation"]["expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
     assert pending_confirmation(conversation) is None
+
+
+def test_existing_gemini_environment_names_are_supported() -> None:
+    settings = Settings(
+        _env_file=None,
+        DB_URL="postgresql+asyncpg://example",
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_KEY="test-key",
+        GEMINI_API_KEY="test-gemini-key",
+        LLM_MODEL="test-gemini-model",
+        LLM_TEMPERATURE=0.4,
+        SYSTEM_PROMPT="deployment guidance",
+    )
+    assert settings.AGENT_LLM_API_KEY == "test-gemini-key"
+    assert settings.AGENT_LLM_MODEL == "test-gemini-model"
+    assert settings.AGENT_LLM_TEMPERATURE == 0.4
+    assert settings.AGENT_SYSTEM_PROMPT == "deployment guidance"
+    assert settings.AGENT_LLM_BASE_URL == "https://generativelanguage.googleapis.com/v1beta/openai"

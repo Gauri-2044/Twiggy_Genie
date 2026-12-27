@@ -30,13 +30,15 @@ The API is available at <http://127.0.0.1:8000>. Interactive API documentation i
 
 ## Genie agent
 
-The agent uses the authenticated remote MCP server and an OpenAI-compatible model API. Add these settings to `app/.env`:
+The agent uses the authenticated remote MCP server and Gemini's OpenAI-compatible API. Existing `GEMINI_API_KEY`, `LLM_MODEL`, `LLM_TEMPERATURE`, and `SYSTEM_PROMPT` variables are supported; the `AGENT_*` aliases below are also accepted:
 
 ```env
 AGENT_MCP_SERVER_URL=http://127.0.0.1:8001/mcp
-AGENT_LLM_BASE_URL=https://api.openai.com/v1
-AGENT_LLM_API_KEY=<server-side-model-api-key>
-AGENT_LLM_MODEL=gpt-4.1-mini
+AGENT_LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AGENT_LLM_API_KEY=<server-side-gemini-api-key>
+AGENT_LLM_MODEL=<your-gemini-model>
+AGENT_LLM_TEMPERATURE=0.2
+AGENT_SYSTEM_PROMPT=<optional-deployment-guidance>
 AGENT_LLM_TIMEOUT_SECONDS=30
 AGENT_MAX_TOOL_CALLS=6
 ```

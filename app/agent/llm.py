@@ -19,7 +19,7 @@ class OpenAICompatibleLLM:
         body: dict[str, Any] = {
             "model": settings.AGENT_LLM_MODEL,
             "messages": messages,
-            "temperature": 0.2,
+            "temperature": settings.AGENT_LLM_TEMPERATURE,
             "max_tokens": 1200,
         }
         if tools:
