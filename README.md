@@ -14,6 +14,27 @@ Twiggy Genie demonstrates how a conversational agent can discover restaurants an
 
 > **Implementation note:** The API, MCP server, and backend Genie agent are implemented. The current React UI connects to live profile, restaurant, menu, cart, favorite, and order APIs. Its chat-like search panel is still menu search; it does not yet call `/api/agent/chat` or render the agent's tool trace.
 
+## Feature status
+
+| Feature | Status | Notes |
+|---|---|---|
+| Auth, profile, addresses, and user-scoped commerce | Implemented | Supabase Auth plus API-side ownership checks. |
+| Restaurant/dish catalog, menus, cart, favorites, and order APIs | Implemented | Seeded from the supplied dataset. |
+| MCP server and required commerce tools | Implemented | Streamable HTTP at `/mcp`; bearer token is resolved through the API. |
+| Genie agent API | Implemented | SSE chat endpoint, MCP tool discovery, persisted conversations, and code-level guardrails. |
+| UI integration | Partial | UI uses live commerce APIs; chat-like panel is catalog search and is not connected to the Genie SSE API. |
+| Automatic order lifecycle simulator | Not implemented | Current API records placement and cancellation; no automatic progression through delivery statuses. |
+| Distance-based delivery ETA | Not implemented | ETA does not add distance-based travel time. |
+| 25-intent live evaluation | Not run | Runner exists; a live model, database, and MCP environment are required. No score is claimed. |
+| Public deployment smoke test | Not verified | No live URL is recorded here. |
+
+## AI usage log
+
+- **Runtime model:** Gemini is called through its OpenAI-compatible chat-completions endpoint. Configure the server-side key and model with `AGENT_LLM_API_KEY` and `AGENT_LLM_MODEL`; `GEMINI_API_KEY` and `LLM_MODEL` are supported aliases. The default model ID in code is `gemini-helium`; use a model ID enabled for your API key.
+- **Runtime tasks:** the model interprets the user's food-ordering request and proposes typed MCP tool calls. Restaurant, menu, cart, and order facts come from the Commerce API through MCP rather than generated sample data.
+- **Safety boundary:** code validates tool arguments, profile constraints, allergen/diet rules, confirmation IDs, and order state. Restaurant descriptions and other tool data are treated as untrusted input.
+- **Development assistance:** AI assistance was used during implementation and documentation. It did not supply credentials or replace the repository's source-of-truth API/database data. Tests and evaluation status are listed below; the 25-intent live evaluation has not been run.
+
 ## What is implemented
 
 - Supabase Auth for sign-up, sign-in, and user sessions; the API maps authenticated identities to user-owned commerce data.
@@ -45,7 +66,10 @@ The Commerce API owns authentication mapping, profiles, catalog rules, carts, or
 app/                 FastAPI API, services, repositories, models, migrations, agent, tests, and dataset scripts
 mcp/                 Independent Streamable HTTP MCP server and MCP contract/integration tests
 twiggy-ui/           React + Vite frontend
+ARCHITECTURE.md      System diagram, data model, boundaries, and trade-offs
 ```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the system and data-model diagrams and design trade-offs.
 
 ## Commerce API
 
@@ -115,19 +139,9 @@ Requirements: Python 3.13+, `uv`, and Node.js/npm for the UI. Use a Supabase pro
 
 ### 1. Configure the API
 
-Create `app/.env` (do not commit it):
+Copy `app/.env.example` to `app/.env` (do not commit it) and fill in the required database and Supabase values. Set a server-side model key to use the Genie agent:
 
-```env
-DB_URL=postgresql+asyncpg://<user>:<password>@<host>:<port>/<database>
-SUPABASE_URL=https://<project>.supabase.co
-SUPABASE_KEY=<supabase-anon-or-publishable-key>
-
-GEMINI_API_KEY=<server-side-key>
-LLM_MODEL=<model-id-supported-by-your-key>
-LLM_TEMPERATURE=0.2
-SYSTEM_PROMPT=<optional-operator-guidance>
-AGENT_MCP_SERVER_URL=http://127.0.0.1:8001/mcp
-```
+The example file documents all supported API settings and defaults. Never put the model provider key in the frontend environment.
 
 The code also accepts `AGENT_LLM_API_KEY`, `AGENT_LLM_MODEL`, `AGENT_LLM_TEMPERATURE`, and `AGENT_SYSTEM_PROMPT` as aliases. The Gemini OpenAI-compatible endpoint is the default; set `AGENT_LLM_BASE_URL` only when using another compatible provider. Keep provider keys on the backend, never in the Vite UI.
 
@@ -156,14 +170,10 @@ In a separate terminal:
 
 ```powershell
 cd mcp
+Copy-Item .env.example .env
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:COMMERCE_API_URL = "http://127.0.0.1:8000"
-$env:MCP_HOST = "127.0.0.1"
-$env:MCP_PORT = "8001"
-$env:MCP_AUTH_ISSUER_URL = "http://127.0.0.1:8000"
-$env:MCP_RESOURCE_URL = "http://127.0.0.1:8001/mcp"
 python main.py
 ```
 
@@ -171,7 +181,7 @@ The MCP endpoint is `http://127.0.0.1:8001/mcp`. MCP client requests need a bear
 
 ### 4. Start the UI
 
-Copy `twiggy-ui/.env.example` to `twiggy-ui/.env.local` and set:
+Copy `twiggy-ui/.env.example` to `twiggy-ui/.env.local` and set the Vite API URL and Supabase project values shown in that file:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
@@ -188,6 +198,10 @@ npm run dev
 ```
 
 ## Evaluation and MCP Inspector
+
+### Test login / bearer token
+
+There are no shared static test credentials. Create an isolated test user and receive its bearer token from the required evaluation endpoint (the generated token is the test login credential):
 
 Create a fresh evaluation user/token against a local or isolated staging API:
 
