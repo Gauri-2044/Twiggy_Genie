@@ -1,6 +1,14 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlsplit
+
+from dotenv import load_dotenv
+
+
+# Load local service settings when running from source. Existing process
+# environment values (including Railway Variables) take precedence.
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 
 def _required_url(name: str, default: str) -> str:

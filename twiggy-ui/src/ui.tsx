@@ -31,7 +31,7 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
     <main className="min-h-screen grid place-items-center p-5 bg-[radial-gradient(circle_at_top,#3b0710,#000_60%)]">
       <form onSubmit={submit} className="card w-full max-w-md space-y-4">
         <img
-          src="/brand/twiggy-genie-logo.svg"
+          src="/brand/twiggy-genie-logo.png"
           alt="Twiggy Genie"
           className="mx-auto h-auto w-56 max-w-full"
         />

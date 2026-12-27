@@ -1,2 +1,3 @@
 httpx #To handle HTTP requests and responses
-mcp[cli]>=2,<3 
+mcp[cli]>=2,<3
+python-dotenv>=1,<2

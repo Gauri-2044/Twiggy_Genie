@@ -222,7 +222,7 @@ export default function App() {
     <div className="mx-auto max-w-4xl px-4 pb-48">
       <header className="sticky top-0 z-10 space-y-3 bg-black/90 py-4 backdrop-blur">
         <div className="flex items-center justify-between gap-3">
-          <img src="/brand/twiggy-genie-logo.svg" alt="Twiggy Genie" className="h-auto w-36 sm:w-44" />
+          <img src="/brand/twiggy-genie-logo.png" alt="Twiggy Genie" className="h-auto w-36 sm:w-44" />
           <span className="text-right text-sm text-zinc-400">Hi, {profile.full_name || email}</span>
         </div>
         <AskBar onAsk={ask} onVoice={voice} />
