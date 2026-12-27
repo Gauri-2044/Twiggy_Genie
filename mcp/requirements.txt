@@ -1,0 +1,2 @@
+httpx #To handle HTTP requests and responses
+mcp[cli]>=2,<3 

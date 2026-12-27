@@ -31,6 +31,8 @@ class AddressUpdate(BaseModel):
 
     @model_validator(mode="after")
     def reject_null_for_required_fields(self) -> "AddressUpdate":
+        if not self.model_fields_set:
+            raise ValueError("At least one address field must be provided")
         required_fields = {
             "label",
             "address_line",

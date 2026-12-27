@@ -65,6 +65,8 @@ class ProfileUpdate(BaseModel):
 
     @model_validator(mode="after")
     def reject_null_for_required_fields(self) -> "ProfileUpdate":
+        if not self.model_fields_set:
+            raise ValueError("At least one profile field must be provided")
         required_fields = {
             "full_name",
             "city",

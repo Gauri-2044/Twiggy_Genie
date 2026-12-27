@@ -13,7 +13,7 @@ DELETE /api/profile/addresses/{id}   Remove address
 Signup, login, and logout are handled by Supabase Auth.
 """
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from controllers.users import (
     add_address,
@@ -23,36 +23,46 @@ from controllers.users import (
     update_address,
     update_profile,
 )
+from schemas.address import AddressResponse
+from schemas.profile import ProfileResponse
 
 router = APIRouter(prefix="/api/profile", tags=["Profile"])
 
 router.add_api_route(
-    "", get_profile, methods=["GET"], status_code=status.HTTP_501_NOT_IMPLEMENTED
+    "",
+    get_profile,
+    methods=["GET"],
+    response_model=ProfileResponse,
 )
 router.add_api_route(
-    "", update_profile, methods=["PATCH"], status_code=status.HTTP_501_NOT_IMPLEMENTED
+    "",
+    update_profile,
+    methods=["PATCH"],
+    response_model=ProfileResponse,
 )
 router.add_api_route(
     "/addresses",
     get_addresses,
     methods=["GET"],
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    response_model=list[AddressResponse],
 )
 router.add_api_route(
     "/addresses",
     add_address,
     methods=["POST"],
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    response_model=AddressResponse,
+    status_code=status.HTTP_201_CREATED,
 )
 router.add_api_route(
     "/addresses/{id}",
     update_address,
     methods=["PATCH"],
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    response_model=AddressResponse,
 )
 router.add_api_route(
     "/addresses/{id}",
     remove_address,
     methods=["DELETE"],
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    response_class=Response,
+    status_code=status.HTTP_204_NO_CONTENT,
 )

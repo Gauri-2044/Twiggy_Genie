@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.address import Address
@@ -66,3 +67,24 @@ async def delete_address(
     await db.delete(address)
     await db.flush()
     return True
+
+
+async def set_default_address(
+    db: AsyncSession,
+    user_id: UUID,
+    address_id: UUID,
+) -> None:
+    await db.execute(
+        update(Address)
+        .where(Address.user_id == user_id)
+        .values(is_default=False)
+    )
+    await db.execute(
+        update(Address)
+        .where(
+            Address.user_id == user_id,
+            Address.id == address_id,
+        )
+        .values(is_default=True)
+    )
+    await db.flush()
