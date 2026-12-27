@@ -19,7 +19,10 @@ async def get_or_create_cart(db: AsyncSession, user_id: UUID) -> Cart:
     cart = await get_cart(db, user_id)
     if cart is not None:
         return cart
-    cart = Cart(user_id=user_id)
+    # Mark the empty collection as loaded. The controller serializes cart.items
+    # after this helper returns; an uninitialized relationship would try to
+    # lazy-load on attribute access in async code and raise MissingGreenlet.
+    cart = Cart(user_id=user_id, items=[])
     db.add(cart)
     await db.flush()
     return cart

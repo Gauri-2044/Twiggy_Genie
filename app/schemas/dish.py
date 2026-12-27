@@ -33,7 +33,10 @@ class DishFilter(BaseModel):
 
     search: str | None = Field(default=None, max_length=200)
     diet: DietType | None = None
-    exclude_allergens: list[str] = Field(default_factory=list, max_length=50)
+    # FastAPI's query dependency handling expects a concrete default here;
+    # default_factory can arrive as Pydantic's internal sentinel in newer
+    # FastAPI/Pydantic combinations when the field is omitted from the query.
+    exclude_allergens: list[str] = Field(default=[], max_length=50)
     spice_level: int | None = Field(default=None, ge=0, le=5)
     max_price: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
     max_eta: int | None = Field(default=None, gt=0, le=240)

@@ -48,16 +48,21 @@ async def upsert_dishes(
         {**dish, "is_available": True}
         for dish in dishes
     ]
-    stmt = insert(Dish).values(dish_rows)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["id"],
-        set_={
-            key: getattr(stmt.excluded, key)
-            for key in dish_rows[0]
-            if key != "id"
-        }
-    )
-    await session.execute(stmt)
+    # Keep each INSERT below PostgreSQL's bind-parameter limit. The supplied
+    # dataset has 3,000 dishes and one unbatched statement exceeds that limit.
+    batch_size = 500
+    for offset in range(0, len(dish_rows), batch_size):
+        batch = dish_rows[offset : offset + batch_size]
+        stmt = insert(Dish).values(batch)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["id"],
+            set_={
+                key: getattr(stmt.excluded, key)
+                for key in batch[0]
+                if key != "id"
+            }
+        )
+        await session.execute(stmt)
 
 async def load_data(
     restaurants: list[dict],
