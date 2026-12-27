@@ -42,6 +42,7 @@ def register_order_tools(server: MCPServer) -> None:
             ),
         ],
         ctx: Context[CommerceClient],
+        extra_approval: Annotated[bool, Field(description="Explicit second approval for orders above the configured threshold.")] = False,
     ) -> OrderResponse:
         """Place an order using an existing backend-issued confirmation.
 
@@ -49,7 +50,7 @@ def register_order_tools(server: MCPServer) -> None:
         verifies ownership, expiry, reuse, and whether the cart changed.
         """
         commerce = ctx.request_context.lifespan_context
-        payload = OrderCreate(confirmation_id=confirmation_id)
+        payload = OrderCreate(confirmation_id=confirmation_id, extra_approval=extra_approval)
         response = await commerce.post(
             "/api/orders",
             json_body=payload,

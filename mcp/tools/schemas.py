@@ -71,6 +71,7 @@ class OrderCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmation_id: str = Field(min_length=32, max_length=200)
+    extra_approval: bool = False
 
 
 class OrderItemResponse(BaseModel):

@@ -13,6 +13,7 @@ from commerce_client import CommerceAPIError, CommerceClient
 from tools.cart import register_cart_tools
 from tools.orders import register_order_tools
 from tools.schemas import CartItemCreate, CartItemUpdate, OrderCreate
+from config import _port
 
 
 def test_commerce_client_reuses_client_and_scopes_request_headers() -> None:
@@ -195,3 +196,9 @@ def test_tool_request_contracts_reject_invalid_quantities_and_confirmations() ->
         CartItemUpdate(quantity=100)
     with pytest.raises(ValidationError):
         OrderCreate(confirmation_id="too-short")
+
+
+def test_railway_port_overrides_local_mcp_port(monkeypatch) -> None:
+    monkeypatch.setenv("PORT", "9123")
+    monkeypatch.setenv("MCP_PORT", "8001")
+    assert _port() == 9123

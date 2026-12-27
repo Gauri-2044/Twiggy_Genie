@@ -8,3 +8,4 @@ from models.confirmation import Confirmation, OrderConfirmation
 from models.order import Order, OrderItem, OrderEvent, OrderStatusHistory
 from models.token import ApiToken
 from models.favorite import Favorite
+from models.agent_conversation import AgentConversation, AgentMessage

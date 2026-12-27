@@ -19,7 +19,7 @@ def _positive_float(name: str, default: str) -> float:
 
 
 def _port() -> int:
-    value = int(os.getenv("MCP_PORT", "8001"))
+    value = int(os.getenv("PORT", os.getenv("MCP_PORT", "8001")))
     if not 1 <= value <= 65535:
         raise ValueError("MCP_PORT must be between 1 and 65535")
     return value

@@ -3,10 +3,12 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.cart import Cart
-from repositories import cart_repository, dish_repository
+from repositories import cart_repository, dish_repository, restaurant_repository
 from repositories.user_repository import lock_user_for_update
 from schemas.cart import CartItemCreate, CartItemUpdate
 from services.errors import InvalidResourceData, ResourceNotFound
+from services.profile_service import get_profile
+from services.catalog_rules import dish_is_allowed
 from services.transactions import commit_or_rollback
 
 
@@ -30,6 +32,12 @@ async def add_item(db: AsyncSession, user_id: UUID, payload: CartItemCreate):
         dish = await dish_repository.get_dish(db, payload.dish_id)
         if dish is None or not dish.is_available:
             raise ResourceNotFound("Available dish not found")
+        profile = await get_profile(db, user_id)
+        if not dish_is_allowed(dish, profile):
+            raise InvalidResourceData("Dish conflicts with the user's diet or allergen restrictions")
+        restaurant = await restaurant_repository.get_restaurant(db, dish.restaurant_id)
+        if restaurant is None or not restaurant.is_open:
+            raise InvalidResourceData("Closed restaurants cannot accept cart items")
         cart = await cart_repository.get_or_create_cart(db, user_id)
         if cart.restaurant_id not in (None, dish.restaurant_id):
             raise InvalidResourceData("A cart can contain dishes from one restaurant. Clear it first.")
