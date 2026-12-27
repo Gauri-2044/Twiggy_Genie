@@ -4,7 +4,7 @@ from sqlalchemy import (
     String, Text, Float, Boolean,
     Integer, Time, Index
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
 
@@ -44,3 +44,5 @@ class Restaurant(Base):
     )
 
     price_band: Mapped[int] = mapped_column(Integer)
+
+    dishes: Mapped[list["Dish"]] = relationship(back_populates="restaurant")

@@ -1,11 +1,9 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import (
-    String, Integer, ForeignKey,
-    CheckConstraint, DateTime, func
-)
-from sqlalchemy.dialects.postgresql import UUID, ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, String, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
 
@@ -31,45 +29,28 @@ class User(Base):
         server_default="supabase"
     )
 
-    created_at = mapped_column(
+    created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
-        server_default=func.now()
+        server_default=func.now(),
+        nullable=True,
     )
 
-
-class Profile(Base):
-
-    __tablename__ = "profiles"
-
-    __table_args__ = (
-        CheckConstraint(
-            "diet IN ('veg','nonveg','jain','eggetarian')"
-        ),
-        CheckConstraint("default_budget >= 0"),
-        CheckConstraint("hard_budget >= 0"),
+    profile: Mapped["Profile | None"] = relationship(
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
-
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True
+    addresses: Mapped[list["Address"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
-
-    diet: Mapped[str] = mapped_column(
-        String(20), nullable=False
+    cart: Mapped["Cart | None"] = relationship(back_populates="user")
+    orders: Mapped[list["Order"]] = relationship(back_populates="user")
+    api_tokens: Mapped[list["ApiToken"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
-
-    allergens: Mapped[list[str]] = mapped_column(
-        ARRAY(String), default=list, nullable=False
-    )
-
-    city: Mapped[str] = mapped_column(
-        String(100), nullable=False
-    )
-
-    default_budget: Mapped[int] = mapped_column(
-        Integer, default=50000
-    )
-
-    hard_budget: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
+    favorites: Mapped[list["Favorite"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )

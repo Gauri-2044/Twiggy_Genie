@@ -4,7 +4,7 @@ from sqlalchemy import (
     ForeignKey, Integer,
     UniqueConstraint, CheckConstraint
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
 
@@ -12,6 +12,9 @@ from db import Base
 class Cart(Base):
 
     __tablename__ = "carts"
+    __table_args__ = (
+        CheckConstraint("version > 0", name="ck_carts_version_positive"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
@@ -30,6 +33,13 @@ class Cart(Base):
 
     version: Mapped[int] = mapped_column(
         Integer, default=1
+    )
+
+    user: Mapped["User"] = relationship(back_populates="cart")
+    restaurant: Mapped["Restaurant | None"] = relationship()
+    items: Mapped[list["CartItem"]] = relationship(
+        back_populates="cart",
+        cascade="all, delete-orphan",
     )
 
 
@@ -56,3 +66,6 @@ class CartItem(Base):
     )
 
     quantity: Mapped[int] = mapped_column(Integer)
+
+    cart: Mapped["Cart"] = relationship(back_populates="items")
+    dish: Mapped["Dish"] = relationship(back_populates="cart_items")

@@ -1,16 +1,18 @@
 import uuid
-
 from sqlalchemy import (
     String, Integer, ForeignKey,
-    DateTime, Boolean, JSON
+    DateTime, Boolean, JSON, CheckConstraint
 )
-from sqlalchemy.orm import Mapped, mapped_column
-
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from db import Base
 
-class Confirmation(Base):
+class OrderConfirmation(Base):
 
     __tablename__ = "confirmations"
+    __table_args__ = (
+        CheckConstraint("cart_version > 0", name="ck_confirmations_cart_version"),
+        CheckConstraint("total >= 0", name="ck_confirmations_total"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
@@ -52,3 +54,12 @@ class Confirmation(Base):
     extra_approved_at = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    user: Mapped["User"] = relationship()
+    cart: Mapped["Cart"] = relationship()
+    order: Mapped["Order | None"] = relationship(
+        back_populates="confirmation",
+        uselist=False,
+    )
+
+Confirmation = OrderConfirmation

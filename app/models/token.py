@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import String, ForeignKey, DateTime
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
 
@@ -30,3 +30,5 @@ class ApiToken(Base):
     revoked_at = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    user: Mapped["User"] = relationship(back_populates="api_tokens")

@@ -1,3 +1,5 @@
+############# TOKEN HANDLING AND AUTHENTICATION #############
+
 import hashlib
 from datetime import datetime, timezone
 from uuid import UUID
@@ -17,13 +19,11 @@ from db import get_db
 from models.token import ApiToken
 from models.user import User
 
-
 security = HTTPBearer(auto_error=False)
 
-
+#generate a hash of the api token to store in the database for MCP auth
 def hash_api_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
 
 async def resolve_current_user(
     token: str,
@@ -103,7 +103,6 @@ async def resolve_current_user(
 
     return user
 
-
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db)
@@ -116,3 +115,18 @@ async def get_current_user(
         )
 
     return await resolve_current_user(credentials.credentials, db)
+
+def verify_api_token(token: str, db: AsyncSession) -> bool:
+    if not token.startswith("eval_"):
+        return False
+
+    result = db.execute(
+        select(ApiToken)
+        .where(
+            ApiToken.token_hash == hash_api_token(token),
+            ApiToken.revoked_at.is_(None),
+            ApiToken.expires_at > datetime.now(timezone.utc)
+        )
+    )
+    api_token = result.scalar_one_or_none()
+    return api_token is not None
