@@ -1,6 +1,8 @@
 @tailwind base;@tailwind components;@tailwind utilities;
 body{@apply bg-black text-zinc-100 font-sans antialiased;}
-button,input{@apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300;}
+button{@apply cursor-pointer transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;}
+button,input,select,summary{@apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 focus-visible:outline-offset-2;}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}}
 .card{@apply rounded-3xl border border-white/10 bg-zinc-950 p-5;}
 .cta{@apply rounded-full bg-red-600 px-6 py-3 font-bold text-white hover:bg-red-500 transition;}
 .field{@apply w-full rounded-full border border-white/15 bg-black px-5 py-3;}
