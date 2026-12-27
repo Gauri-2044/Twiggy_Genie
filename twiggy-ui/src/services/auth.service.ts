@@ -1,12 +1,19 @@
 import { supabase } from "../lib/supabase";
 
+function client() {
+  if (!supabase) throw new Error("Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_KEY to twiggy-ui/.env.local.");
+  return supabase;
+}
+
 export async function signup(
   email: string,
-  password: string
+  password: string,
+  name: string
 ) {
-  const { data, error } = await supabase.auth.signUp({
+  const { data, error } = await client().auth.signUp({
     email,
-    password
+    password,
+    options: { data: { full_name: name } },
   });
 
   if (error) throw error;
@@ -18,7 +25,7 @@ export async function login(
   password: string
 ) {
   const { data, error } =
-    await supabase.auth.signInWithPassword({
+    await client().auth.signInWithPassword({
       email,
       password
     });
@@ -29,7 +36,7 @@ export async function login(
 }
 
 export async function logout() {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await client().auth.signOut();
 
   if (error) throw error;
 }

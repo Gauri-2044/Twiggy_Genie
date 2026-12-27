@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from db import engine, get_db
@@ -14,6 +15,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Twiggy Commerce API",
     lifespan=lifespan
+)
+
+# The Vite development and preview servers use separate origins from FastAPI.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 #Import and include routes

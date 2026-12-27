@@ -8,3 +8,7 @@ class ResourceNotFound(ServiceError):
 
 class InvalidResourceData(ServiceError):
     pass
+
+
+class ServiceConflict(ServiceError):
+    pass

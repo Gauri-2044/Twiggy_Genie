@@ -1,14 +1,31 @@
-import { FormEvent, useEffect, useState } from "react";
-import { Profile } from "./data";
+import { FormEvent, useState } from "react";
+import { Diet, Profile } from "./services/api.service";
+import { login, signup } from "./services/auth.service";
 
 export const chip = (on: boolean) => `rounded-full border px-4 py-2 text-sm capitalize ${on ? "border-red-500 bg-red-600 text-white" : "border-white/15 text-zinc-300"}`;
 
-export function Login({ onLogin }: { onLogin: (name: string) => void }) {
+export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
   const [signup, setSignup] = useState(false);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    onLogin(String(f.get("name") || String(f.get("email")).split("@")[0]));
+    setBusy(true); setError("");
+    try {
+      const email = String(f.get("email"));
+      const password = String(f.get("password"));
+      if (signup) {
+        await signupUser(email, password, String(f.get("name")));
+        setError("Account created. If email confirmation is enabled, confirm your email and then log in.");
+        setSignup(false);
+      } else {
+        await login(email, password);
+        await onLogin();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to sign in.");
+    } finally { setBusy(false); }
   };
   return (
     <main className="min-h-screen grid place-items-center p-5 bg-[radial-gradient(circle_at_top,#3b0710,#000_60%)]">
@@ -20,12 +37,17 @@ export function Login({ onLogin }: { onLogin: (name: string) => void }) {
         <input className="field" name="email" type="email" placeholder="Email" aria-label="Email" required />
         <input className="field" name="password" type="password" minLength={8} placeholder="Password (8+ characters)" aria-label="Password" required />
         <button className="cta w-full">{signup ? "Sign up" : "Log in"}</button>
+        {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
         <button type="button" className="w-full text-sm text-zinc-400 underline" onClick={() => setSignup(!signup)}>
           {signup ? "I already have an account" : "New here? Create an account"}
         </button>
       </form>
     </main>
   );
+}
+
+async function signupUser(email: string, password: string, name: string) {
+  return signup(email, password, name);
 }
 
 // Glass-pill bar: invites a chat, not a keyword search.
@@ -36,7 +58,7 @@ export function AskBar({ onAsk, onVoice }: { onAsk: (t: string) => void; onVoice
       className="flex items-center gap-2 rounded-full border border-red-500/60 bg-white/5 p-2 shadow-[0_10px_50px_-12px_rgba(220,38,38,.55)]">
       <div className="flex flex-1 min-w-0 items-center rounded-full border border-white/10 bg-black px-4">
         <span aria-hidden>✨</span>
-        <input value={text} onChange={e => setText(e.target.value)} aria-label="Ask Genie" placeholder="Genie se baat karo: “kuch teekha, ₹300 ke andar”" className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none" />
+        <input value={text} onChange={e => setText(e.target.value)} aria-label="Search menu" placeholder="Search a dish or try spicy under ₹300" className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none" />
         <button type="button" aria-label="Speak" onClick={() => onVoice(setText)}>🎤</button>
       </div>
       <button className="cta shrink-0">Chat karo</button>
@@ -44,26 +66,7 @@ export function AskBar({ onAsk, onVoice }: { onAsk: (t: string) => void; onVoice
   );
 }
 
-export function Thinking({ steps, text }: { steps: string[]; text: string }) {
-  const [n, setN] = useState(0);
-  const done = n >= steps.length;
-  useEffect(() => {
-    if (done) return;
-    const t = setTimeout(() => setN(n + 1), 450);
-    return () => clearTimeout(t);
-  }, [n, done]);
-  return (
-    <div className="space-y-2">
-      <details open={!done || undefined} className="text-sm text-zinc-400">
-        <summary className={done ? "" : "animate-pulse"}>{done ? `Genie checked ${steps.length} things` : "Genie is thinking…"}</summary>
-        <ul className="mt-1 border-l border-red-500/50 pl-3">{steps.slice(0, n + 1).map(s => <li key={s}>{s}</li>)}</ul>
-      </details>
-      {done && <p className="inline-block rounded-2xl bg-white/10 px-4 py-2">{text}</p>}
-    </div>
-  );
-}
-
-export function Guide({ profile, onProfile, onAsk }: { profile: Profile; onProfile: (p: Profile) => void; onAsk: (t: string) => void }) {
+export function Guide({ profile, onProfile, onAsk }: { profile: Profile; onProfile: (p: Partial<Profile>) => Promise<void>; onAsk: (t: string) => void }) {
   const [open, setOpen] = useState(true);
   const [step, setStep] = useState(0);
   const titles = ["What do you eat?", "Any allergies? Tap all that apply.", "What’s the mood?"];
@@ -73,11 +76,11 @@ export function Guide({ profile, onProfile, onAsk }: { profile: Profile; onProfi
         <p className="text-sm text-zinc-400">Step {step + 1} of 3</p>
         <h2 className="mb-3 font-bold">{titles[step]}</h2>
         <div className="flex flex-wrap gap-2">
-          {step === 0 && (["veg", "jain", "eggetarian", "nonveg"] as const).map(x =>
-            <button key={x} className={chip(profile.diet === x)} onClick={() => { onProfile({ ...profile, diet: x }); setStep(1); }}>{x}</button>)}
+          {step === 0 && (["veg", "jain", "eggetarian", "nonveg"] as Diet[]).map(x =>
+            <button key={x} className={chip(profile.diet === x)} onClick={() => { void onProfile({ diet: x }); setStep(1); }}>{x}</button>)}
           {step === 1 && ["peanut", "dairy", "gluten", "egg"].map(a => {
             const on = profile.allergens.includes(a);
-            return <button key={a} aria-pressed={on} className={chip(on)} onClick={() => onProfile({ ...profile, allergens: on ? profile.allergens.filter(x => x !== a) : [...profile.allergens, a] })}>{a}</button>;
+            return <button key={a} aria-pressed={on} className={chip(on)} onClick={() => void onProfile({ allergens: on ? profile.allergens.filter(x => x !== a) : [...profile.allergens, a] })}>{a}</button>;
           })}
           {step === 2 && ["Something spicy", "Something under ₹200", "Food in 20 min"].map(q =>
             <button key={q} className={chip(false)} onClick={() => { setOpen(false); setStep(0); onAsk(q); }}>{q}</button>)}
