@@ -48,6 +48,14 @@ def _as_dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _tool_trace_summary(name: str, result: Any) -> str:
+    if name in {"search_dishes", "search_restaurants", "get_menu"}:
+        data = result.get("data") if isinstance(result, dict) else None
+        if isinstance(data, list):
+            return f"Found {len(data)} matching results."
+    return "Completed successfully."
+
+
 async def _direct_confirmation(
     db: AsyncSession,
     user: User,
@@ -91,8 +99,8 @@ async def _direct_confirmation(
             if result["is_error"]:
                 raise RuntimeError("The order could not be cancelled.")
             answer = "The cancellation request was accepted by the Commerce API."
-            yield sse("tool_call_started", {"name": "cancel_order", "arguments": {"id": pending_action["order_id"]}})
-            yield sse("tool_call_completed", {"name": "cancel_order", "result": sanitize_tool_data(result.get("structured"))})
+            yield sse("tool_call_started", {"name": "cancel_order"})
+            yield sse("tool_call_completed", {"name": "cancel_order", "summary": "Cancellation request accepted."})
             await _save_state(db, conversation, pending_action=None)
         except Exception:
             answer = "I couldn't cancel that order. Check its current status and try again."
@@ -118,7 +126,7 @@ async def _direct_confirmation(
         yield sse("message_end", {"conversation_id": str(conversation.id)})
         return
     try:
-        yield sse("tool_call_started", {"name": "place_order", "arguments": {"confirmation_id": "[stored securely]", "extra_approval": extra}})
+        yield sse("tool_call_started", {"name": "place_order"})
         async with TwiggyMCPClient(bearer_token) as mcp:
             result = await mcp.call_tool(
                 "place_order",
@@ -128,8 +136,8 @@ async def _direct_confirmation(
             raise RuntimeError("Commerce API did not accept the order")
         order = sanitize_tool_data(result.get("structured"))
         await _save_state(db, conversation, pending_confirmation=None)
-        yield sse("tool_call_completed", {"name": "place_order", "result": order})
-        yield sse("order_placed", {"order": order})
+        yield sse("tool_call_completed", {"name": "place_order", "summary": "Order placed successfully."})
+        yield sse("order_placed", {"placed": True})
         answer = f"Your order was placed. The Commerce API reports status {order.get('status', 'unknown')}."
     except Exception:
         answer = "The Commerce API did not place the order. The preview may be expired or the cart may have changed. Please preview it again."
@@ -222,7 +230,7 @@ async def chat_events(
             usage_total = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
 
-            for _ in range(4):
+            for _ in range(settings.AGENT_MAX_TOOL_CALLS):
                 completion = await llm.complete(model_messages, llm_tools)
                 for key in usage_total:
                     usage_total[key] += int((completion.get("usage") or {}).get(key, 0) or 0)
@@ -271,50 +279,60 @@ async def chat_events(
                         await _save_state(db, conversation, pending_action=pending_action, pending_confirmation=None)
                         answer = "Please confirm: do you want me to request cancellation of this order?"
                         await _save_message(db, current_id, "assistant", answer)
-                        yield sse("confirmation_required", {"kind": "cancel_order", "order_id": pending_action["order_id"]})
+                        yield sse("confirmation_required", {"kind": "cancel_order"})
                         yield sse("text_delta", {"text": answer})
                         yield sse("message_end", {"conversation_id": str(current_id)})
                         return
-                    yield sse("tool_call_started", {"name": name, "arguments": sanitize_tool_data(arguments or {})})
+                    yield sse("tool_call_started", {"name": name})
                     if name not in schemas or arguments is None:
                         tool_output = {"error": "The tool name or its arguments were rejected."}
+                        trace_summary = "The tool request was rejected."
+                        yield sse("tool_call_completed", {"name": name, "error": trace_summary})
                     elif name == "place_order":
                         tool_output = {"error": "Order placement requires explicit user confirmation."}
+                        trace_summary = "Order placement requires confirmation."
+                        yield sse("tool_call_completed", {"name": name, "error": trace_summary})
                     else:
                         try:
                             safe_output, raw_output = await execute_tool(
                                 db, user.id, mcp, name, arguments, schemas[name], constraints
                             )
                             tool_output = safe_output
-                            if name == "track_order" and "error" not in tool_output:
-                                order_verified = True
-                            if name == "preview_order":
-                                # Keep the confirmation id only in trusted user-owned DB state.
-                                preview = _as_dict(raw_output)
-                                confirmation_id = preview.get("confirmation_id")
-                                if confirmation_id:
-                                    pending_preview = {
-                                        "confirmation_id": confirmation_id,
-                                        "expires_at": str(preview.get("expires_at", "")),
-                                        "total": float(preview.get("total", 0)),
-                                        "requires_extra_approval": bool(preview.get("requires_extra_approval")),
-                                        "extra_approval_ready": False,
-                                    }
-                                    await _save_state(db, conversation, pending_confirmation=pending_preview, pending_action=None)
-                                    yield sse("confirmation_required", {
-                                        "total": pending_preview["total"],
-                                        "requires_extra_approval": pending_preview["requires_extra_approval"],
-                                        "expires_at": pending_preview["expires_at"],
-                                    })
-                            if name in {"add_to_cart", "update_cart_item", "remove_cart_item"}:
-                                await _save_state(db, conversation, pending_confirmation=None)
-                                refreshed = await mcp.call_tool("view_cart", {})
-                                if not refreshed["is_error"]:
-                                    yield sse("cart_updated", {"cart": sanitize_tool_data(refreshed.get("structured"))})
-                            yield sse("tool_call_completed", {"name": name, "result": tool_output})
+                            if isinstance(tool_output, dict) and "error" in tool_output:
+                                trace_summary = "The tool could not complete the request."
+                                yield sse("tool_call_completed", {"name": name, "error": trace_summary})
+                            else:
+                                if name == "track_order":
+                                    order_verified = True
+                                if name == "preview_order":
+                                    # Keep the confirmation id only in trusted user-owned DB state.
+                                    preview = _as_dict(raw_output)
+                                    confirmation_id = preview.get("confirmation_id")
+                                    if confirmation_id:
+                                        pending_preview = {
+                                            "confirmation_id": confirmation_id,
+                                            "expires_at": str(preview.get("expires_at", "")),
+                                            "total": float(preview.get("total", 0)),
+                                            "requires_extra_approval": bool(preview.get("requires_extra_approval")),
+                                            "extra_approval_ready": False,
+                                        }
+                                        await _save_state(db, conversation, pending_confirmation=pending_preview, pending_action=None)
+                                        yield sse("confirmation_required", {
+                                            "total": pending_preview["total"],
+                                            "requires_extra_approval": pending_preview["requires_extra_approval"],
+                                            "expires_at": pending_preview["expires_at"],
+                                        })
+                                if name in {"add_to_cart", "update_cart_item", "remove_cart_item"}:
+                                    await _save_state(db, conversation, pending_confirmation=None)
+                                    # The UI refreshes its authenticated cart directly. A separate MCP
+                                    # refresh here must not turn a successful mutation into a failure.
+                                    yield sse("cart_updated", {"updated": True})
+                                trace_summary = _tool_trace_summary(name, tool_output)
+                                yield sse("tool_call_completed", {"name": name, "summary": trace_summary})
                         except Exception as error:
                             logger.info("Genie tool call failed: %s", type(error).__name__)
                             tool_output = {"error": "The requested commerce action failed validation or is temporarily unavailable."}
+                            trace_summary = "The request could not be completed."
                             yield sse("tool_call_completed", {"name": name, "error": tool_output["error"]})
                     model_messages.append({
                         "role": "tool",
@@ -323,8 +341,8 @@ async def chat_events(
                     })
                     await _save_message(
                         db, current_id, "tool",
-                        json.dumps(tool_output, ensure_ascii=False, default=str)[:8000],
-                        {"name": name, "arguments": sanitize_tool_data(arguments or {})},
+                        json.dumps({"summary": trace_summary}, ensure_ascii=False),
+                        {"name": name},
                     )
             answer = "I stopped after several dependent tool steps. Please make the next choice explicit."
             await _save_message(db, current_id, "assistant", answer)

@@ -1,9 +1,9 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { Address, api, Cart, Dish, Favorite, Order, OrderPreview, Profile, Restaurant, RestaurantDetail } from "./services/api.service";
 import { AskBar, chip, Guide, Login, StarIcon } from "./ui";
 
-type ToolTrace = { name: string; arguments?: unknown; result?: unknown; error?: string; status: "running" | "completed" | "failed" };
+type ToolTrace = { name: string; summary?: string; error?: string; status: "running" | "completed" | "failed" };
 type Message = {
   id: string;
   me?: boolean;
@@ -155,7 +155,7 @@ export default function App() {
         }
         if (type === "tool_call_started") {
           const name = typeof data.name === "string" ? data.name : "Commerce tool";
-          updateAssistant(item => ({ ...item, trace: [...(item.trace ?? []), { name, arguments: data.arguments, status: "running" }] }));
+          updateAssistant(item => ({ ...item, trace: [...(item.trace ?? []), { name, status: "running" }] }));
         }
         if (type === "tool_call_completed") {
           const name = typeof data.name === "string" ? data.name : "Commerce tool";
@@ -166,7 +166,7 @@ export default function App() {
             for (let index = trace.length - 1; index >= 0; index--) {
               if (trace[index].name === name && trace[index].status === "running") { runningIndex = index; break; }
             }
-            const entry: ToolTrace = { name, arguments: runningIndex >= 0 ? trace[runningIndex].arguments : data.arguments, result: data.result, error: toolError, status: toolError ? "failed" : "completed" };
+            const entry: ToolTrace = { name, summary: typeof data.summary === "string" ? data.summary : undefined, error: toolError, status: toolError ? "failed" : "completed" };
             if (runningIndex >= 0) trace[runningIndex] = entry;
             else trace.push(entry);
             return { ...item, trace };
@@ -385,16 +385,13 @@ export default function App() {
           {!message.me && <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-red-400/25 bg-red-950/40"><img src="/brand/twiggy-genie-icon.svg" alt="Genie avatar" className="h-6 w-6" /></div>}
           <div className={`max-w-[88%] rounded-2xl px-4 py-3 ${message.me ? "bg-red-600 text-white" : "border border-white/10 bg-zinc-950 text-zinc-100"}`}>
             {!message.me && <p className="mb-1 text-xs font-semibold text-red-300">Genie</p>}
-            {message.text && <p aria-live={message.pending ? "off" : "polite"} className="whitespace-pre-wrap leading-6">{message.text}</p>}
+            {message.text && <MarkdownMessage text={message.text} pending={message.pending} />}
             {message.pending && !message.text && <p role="status" className="text-sm text-zinc-400">Genie is thinking…</p>}
             {!!message.trace?.length && <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Live tool calls</p>
               {message.trace.map((tool, index) => <details key={`${tool.name}-${index}`} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs">
                 <summary className="cursor-pointer list-none font-medium text-zinc-300">{tool.name}<span className={`float-right ${tool.status === "failed" ? "text-amber-300" : tool.status === "running" ? "text-sky-300" : "text-emerald-300"}`}>{tool.status}</span></summary>
-                {(tool.arguments || tool.result || tool.error) && <details className="mt-2 rounded-lg border border-white/5 px-2 py-1.5">
-                  <summary className="cursor-pointer text-zinc-400">Show call details</summary>
-                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-zinc-500">{tool.error || JSON.stringify({ arguments: tool.arguments, result: tool.result }, null, 2)}</pre>
-                </details>}
+                {(tool.summary || tool.error) && <p className="mt-2 text-zinc-500">{tool.error || tool.summary}</p>}
               </details>)}
             </div>}
             {message.confirmation && <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100"><h2 className="font-semibold text-white">Order approval needed</h2><p className="mt-1">Review the current cart before confirming{message.confirmation.total !== undefined ? ` · total ₹${message.confirmation.total.toFixed(2)}` : ""}.</p><ul className="mt-3 divide-y divide-white/10">{cart.items.map(item => <li key={item.id} className="flex justify-between gap-4 py-2"><span>{item.quantity} × {item.dish.name}</span><span className="shrink-0">₹{(item.dish.price * item.quantity).toFixed(2)}</span></li>)}</ul>{message.confirmation.requires_extra_approval && <p className="mt-2 rounded-lg bg-amber-500/10 p-2">This order requires an additional confirmation because it exceeds the approval threshold.</p>}<p className="mt-2 text-xs text-zinc-400">The server will validate the preview and cart before placing the order.</p><button type="button" disabled={busy} className="cta mt-3 w-full" onClick={() => void sendAgentMessage("yes")}>Approve order</button></div>}
@@ -418,6 +415,63 @@ export default function App() {
       <Guide profile={profile} onProfile={updateProfile} onAsk={ask} />
     </div>
   );
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
+  const normalized = text.replace(/\\([*_.`])/g, "$1");
+  const tokenPattern = /(\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`)/g;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  let index = 0;
+  while ((match = tokenPattern.exec(normalized)) !== null) {
+    if (match.index > cursor) nodes.push(normalized.slice(cursor, match.index));
+    if (match[2] || match[3]) nodes.push(<strong key={`${keyPrefix}-${index++}`}>{match[2] ?? match[3]}</strong>);
+    else if (match[4] || match[5]) nodes.push(<em key={`${keyPrefix}-${index++}`}>{match[4] ?? match[5]}</em>);
+    else nodes.push(<code key={`${keyPrefix}-${index++}`} className="rounded bg-white/10 px-1">{match[6]}</code>);
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < normalized.length) nodes.push(normalized.slice(cursor));
+  return nodes;
+}
+
+function MarkdownMessage({ text, pending }: { text: string; pending?: boolean }) {
+  const lines = text.replace(/\\(?=\r?\n)/g, "").replace(/\\\./g, ".").replace(/\r/g, "").split("\n");
+  const blocks: ReactNode[] = [];
+  let lineIndex = 0;
+  let blockIndex = 0;
+  while (lineIndex < lines.length) {
+    if (!lines[lineIndex].trim()) {
+      lineIndex++;
+      continue;
+    }
+    const ordered = /^\s*\d+[.)]\s+/.test(lines[lineIndex]);
+    const unordered = /^\s*[-*+]\s+/.test(lines[lineIndex]);
+    if (ordered || unordered) {
+      const items: string[] = [];
+      while (lineIndex < lines.length) {
+        const match = ordered
+          ? lines[lineIndex].match(/^\s*\d+[.)]\s+(.*)$/)
+          : lines[lineIndex].match(/^\s*[-*+]\s+(.*)$/);
+        if (!match) break;
+        items.push(match[1]);
+        lineIndex++;
+      }
+      const List = ordered ? "ol" : "ul";
+      blocks.push(<List key={`md-${blockIndex++}`} className={`my-2 space-y-1 pl-6 ${ordered ? "list-decimal" : "list-disc"}`}>
+        {items.map((item, itemIndex) => <li key={itemIndex}>{renderInlineMarkdown(item, `list-${blockIndex}-${itemIndex}`)}</li>)}
+      </List>);
+      continue;
+    }
+    const paragraph: string[] = [];
+    while (lineIndex < lines.length && lines[lineIndex].trim() &&
+      !/^\s*\d+[.)]\s+/.test(lines[lineIndex]) && !/^\s*[-*+]\s+/.test(lines[lineIndex])) {
+      paragraph.push(lines[lineIndex].trim());
+      lineIndex++;
+    }
+    blocks.push(<p key={`md-${blockIndex++}`} className="my-1 leading-6">{paragraph.map((line, lineNumber) => <span key={lineNumber}>{lineNumber > 0 && <br />}{renderInlineMarkdown(line, `paragraph-${blockIndex}-${lineNumber}`)}</span>)}</p>);
+  }
+  return <div aria-live={pending ? "off" : "polite"} className="leading-6">{blocks}</div>;
 }
 
 function ProfileSettings({ profile, busy, onSave, onLogout }: { profile: Profile; busy: boolean; onSave: (values: Partial<Profile>) => Promise<void>; onLogout: () => Promise<void> }) {
