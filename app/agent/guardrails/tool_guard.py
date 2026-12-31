@@ -8,7 +8,7 @@ from services.catalog_rules import dish_is_allowed_for
 from services.errors import InvalidResourceData, ResourceNotFound, ServiceConflict
 
 ALLOWED_TOOLS = {
-    "search_restaurants", "get_menu", "add_to_cart", "view_cart",
+    "search_restaurants", "get_menu", "search_dishes", "add_to_cart", "view_cart",
     "update_cart_item", "remove_cart_item", "preview_order", "place_order", "track_order", "cancel_order",
 }
 

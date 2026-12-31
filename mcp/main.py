@@ -9,6 +9,7 @@ from auth import CommerceClientHolder, CommerceTokenVerifier
 from commerce_client import CommerceClient
 from config import settings
 from tools.cart import register_cart_tools
+from tools.dishes import register_dish_tools
 from tools.orders import register_order_tools
 from tools.restaurants import register_restaurant_tools
 
@@ -43,6 +44,7 @@ server = MCPServer(
 )
 
 register_restaurant_tools(server)
+register_dish_tools(server)
 register_cart_tools(server)
 register_order_tools(server)
 

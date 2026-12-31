@@ -98,6 +98,7 @@ The server uses Streamable HTTP at **`/mcp`** and verifies bearer tokens by aski
 |---|---|
 | `search_restaurants` | Find restaurants by city |
 | `get_menu` | Read a restaurant's menu |
+| `search_dishes` | Search available dishes by name across a city, with optional price, diet, and allergen filters |
 | `add_to_cart` | Add a dish and quantity to the caller's cart |
 | `view_cart` | Read the caller's current cart |
 | `update_cart_item` | Change a cart item's quantity |
@@ -112,7 +113,7 @@ The server uses Streamable HTTP at **`/mcp`** and verifies bearer tokens by aski
 
 ## Genie agent and order confirmation
 
-`POST /api/agent/chat` accepts a message and optional conversation ID and returns Server-Sent Events. The agent loads the authenticated profile and current cart, discovers tools from the MCP server, validates tool arguments, and stores conversation messages and pending state per user.
+`POST /api/agent/chat` accepts a message and optional conversation ID and returns Server-Sent Events. The agent loads the authenticated profile, discovers tools from the MCP server, validates tool arguments, and stores conversation messages and pending state per user. It loads cart details only when the request needs them.
 
 Order placement is protected in application code:
 

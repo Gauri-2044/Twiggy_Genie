@@ -156,21 +156,26 @@ async def chat_events(
     async with commit_or_rollback(db):
         if conversation_id is None:
             conversation = await agent_repository.create_conversation(db, user.id, message[:120])
+
         else:
+            #Lock to avoid race conditions where multiple messages are sent at once and the state is updated incorrectly.
             conversation = await agent_repository.get_conversation(db, user.id, conversation_id, lock=True)
             if conversation is None:
                 missing_conversation = True
                 current_id = conversation_id
         if not missing_conversation:
             previous_constraints = (conversation.state or {}).get("constraints", {})
+            #CONSTRAINTS: diet, allergens, default_budget, current msg, conversation history, current cart, etc.
             constraints = update_constraints(message, {
                 "diet": profile.diet.value,
                 "allergens": profile.allergens,
                 "default_budget": profile.default_budget,
             }, previous_constraints)
             state = dict(conversation.state or {})
+            #CONFIRMATION ka status
             if state.get("pending_action") and not (is_explicit_yes(message) or is_explicit_no(message)):
                 state["pending_action"] = None
+                #constraints are changing
             if state.get("pending_confirmation") and constraints != previous_constraints:
                 state["pending_confirmation"] = None
             state["constraints"] = constraints
@@ -195,31 +200,28 @@ async def chat_events(
             tool_map = {
                 tool["name"]: tool for tool in discovered
                 if tool.get("name") in {
-                    "search_restaurants", "get_menu", "add_to_cart", "view_cart",
+                    "search_restaurants", "get_menu", "search_dishes", "add_to_cart", "view_cart",
                     "update_cart_item", "remove_cart_item", "preview_order", "place_order", "track_order", "cancel_order",
                 }
             }
-            if "view_cart" not in tool_map:
-                raise LLMError("The commerce server is missing a required cart tool.")
-            yield sse("tool_call_started", {"name": "view_cart", "arguments": {}})
-            cart_result = await mcp.call_tool("view_cart", {})
-            if cart_result["is_error"]:
-                raise LLMError("The current cart could not be loaded.")
-            cart = sanitize_tool_data(cart_result.get("structured"))
-            yield sse("tool_call_completed", {"name": "view_cart", "result": cart})
             # Re-fetch after the user message was committed so history is bounded and current.
             conversation = await agent_repository.get_conversation(db, user.id, current_id)
             system_prompt = SYSTEM_PROMPT
             if settings.AGENT_SYSTEM_PROMPT and settings.AGENT_SYSTEM_PROMPT.strip():
                 system_prompt = f"{settings.AGENT_SYSTEM_PROMPT.strip()}\n\n{SYSTEM_PROMPT}"
             model_messages = [{"role": "system", "content": system_prompt}]
-            model_messages.extend(build_context(profile, conversation.messages, constraints, cart))
+            model_messages.extend(build_context(profile, conversation.messages, constraints, None))
+
             llm = OpenAICompatibleLLM()
             schemas = {name: tool["input_schema"] for name, tool in tool_map.items()}
-            llm_tools = provider_tools(discovered)
+            llm_tools = provider_tools(discovered) #remove place order tool - can't be used directly
+
+            #before calling agent
             calls_used = 0
             order_verified = False
             usage_total = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+
+
             for _ in range(4):
                 completion = await llm.complete(model_messages, llm_tools)
                 for key in usage_total:

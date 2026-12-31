@@ -26,7 +26,10 @@ class TwiggyMCPClient:
         self.client = Client(
             settings.AGENT_MCP_SERVER_URL,
             auth=BearerAuth(self.bearer_token),
-            read_timeout_seconds=15,
+            # The MCP session stays open while the LLM is thinking. Keep its
+            # read timeout above the provider timeout or the idle SSE stream
+            # can expire before the agent makes its next tool call.
+            read_timeout_seconds=max(60, settings.AGENT_LLM_TIMEOUT_SECONDS + 30),
         )
         await self.client.__aenter__()
         return self

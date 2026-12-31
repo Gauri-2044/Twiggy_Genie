@@ -4,6 +4,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.dish import Dish
+from models.restaurant import Restaurant
 from repositories.catalog_filters import dish_diet_clause
 from schemas.dish import DishFilter
 
@@ -16,6 +17,8 @@ async def search_dishes(
         raise ValueError("Delivery ETA filtering is unavailable in the dish dataset")
 
     conditions = [Dish.is_available.is_(True)]
+    if filters.city:
+        conditions.append(func.lower(Restaurant.city) == filters.city.strip().lower())
     if filters.search:
         search = f"%{filters.search.strip()}%"
         conditions.append(Dish.name.ilike(search))
@@ -38,9 +41,13 @@ async def search_dishes(
     if filters.max_price is not None:
         conditions.append(Dish.price <= int(filters.max_price * Decimal(100)))
 
-    total = await db.scalar(select(func.count()).select_from(Dish).where(*conditions))
+    statement = select(Dish).join(Restaurant, Restaurant.id == Dish.restaurant_id)
+    count_statement = select(func.count()).select_from(Dish).join(
+        Restaurant, Restaurant.id == Dish.restaurant_id
+    )
+    total = await db.scalar(count_statement.where(*conditions))
     rows = await db.scalars(
-        select(Dish)
+        statement
         .where(*conditions)
         .order_by(Dish.rating.desc(), Dish.id)
         .offset((filters.page - 1) * filters.limit)

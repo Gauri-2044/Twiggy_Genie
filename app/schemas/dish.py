@@ -32,6 +32,7 @@ class DishFilter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
     diet: DietType | None = None
     # FastAPI's query dependency handling expects a concrete default here;
     # default_factory can arrive as Pydantic's internal sentinel in newer

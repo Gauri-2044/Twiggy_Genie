@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AGENT_LLM_API_KEY", "GEMINI_API_KEY"),
     )
     AGENT_LLM_MODEL: str = Field(
-        default="gemini-helium",
+        default="gemini-3.5-flash-lite",
         validation_alias=AliasChoices("AGENT_LLM_MODEL", "LLM_MODEL"),
     )
     AGENT_LLM_TEMPERATURE: float = Field(
